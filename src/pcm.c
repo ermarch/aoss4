@@ -38,7 +38,7 @@
 #include <linux/soundcard.h>
 #include <alsa/asoundlib.h>
 
-#include "alsa-oss-emul.h"
+#include "alsa-oss4-emul.h"
 
 snd_pcm_uframes_t _snd_pcm_boundary(snd_pcm_t *pcm);
 snd_pcm_uframes_t _snd_pcm_mmap_hw_ptr(snd_pcm_t *pcm);
@@ -355,7 +355,10 @@ static int oss_dsp_sw_params(oss_dsp_t *dsp)
 			continue;
 		snd_pcm_sw_params_alloca(&sw);
 		snd_pcm_sw_params_current(pcm, sw);
-		snd_pcm_sw_params_set_xfer_align(pcm, sw, 1);
+
+		err = snd_pcm_sw_params_set_avail_min(pcm, sw, str->alsa.period_size);
+		if (err < 0) return err;
+
 		snd_pcm_sw_params_set_start_threshold(pcm, sw, 
 						      str->stopped ? str->alsa.buffer_size + 1 :
 						      str->alsa.period_size);
@@ -1274,52 +1277,32 @@ static void error_handler(const char *file ATTRIBUTE_UNUSED,
 	/* suppress the error message from alsa-lib */
 }
 
-int lib_oss_pcm_open(const char *file, int oflag, ...)
-{
-	int result;
-	int minor, card, device;
-	struct stat s;
-	mode_t mode;
-	va_list args;
-	va_start(args, oflag);
-	mode = va_arg(args, mode_t);
-	va_end(args);
-	result = stat(file, &s);
-	if (result < 0) {
-		if (!strncmp(file, "/dev/dsp", 8))
-			minor = (atoi(file + 8) << 4) | OSS_DEVICE_DSP;
-		else if (!strncmp(file, "/dev/dspW", 9))
-			minor = (atoi(file + 9) << 4) | OSS_DEVICE_DSPW;
-		else if (!strncmp(file, "/dev/adsp", 9))
-			minor = (atoi(file + 9) << 4) | OSS_DEVICE_ADSP;
-		else if (!strncmp(file, "/dev/audio", 10))
-			minor = (atoi(file + 10) << 4) | OSS_DEVICE_AUDIO;
-		else {
-			errno = ENOENT;
-			return -1;
-		}
-	} else {
-		if (!S_ISCHR(s.st_mode) || ((s.st_rdev >> 8) & 0xff) != OSS_MAJOR) {
-			errno = ENOENT;
-			return -1;
-		}
-		minor = s.st_rdev & 0xff;
-	}
-	if (! alsa_oss_debug)
-		snd_lib_error_set_handler(error_handler);
-	card = minor >> 4;
-	device = minor & 0x0f;
-	switch (device) {
-	case OSS_DEVICE_DSP:
-	case OSS_DEVICE_DSPW:
-	case OSS_DEVICE_AUDIO:
-	case OSS_DEVICE_ADSP:
-		result = oss_dsp_open(card, device, oflag, mode);
-		DEBUG("open(\"%s\", %d, %d) -> %d\n", file, oflag, mode, result);
-		return result;
-	default:
-		errno = ENOENT;
-		return -1;
-	}
-}
 
+int lib_oss_pcm_open(const char *file, int oflag, ...) {
+    int result, minor, card, device;
+    struct stat s;
+    mode_t mode;
+    va_list args;
+    va_start(args, oflag); mode = va_arg(args, mode_t); va_end(args);
+
+    result = stat(file, &s);
+    if (result < 0) {
+        // Path parsing for OSS v4 devices
+        if (strncmp(file, "/dev/dsp", 8) == 0)      minor = (atoi(file + 8) << 4) | OSS_DEVICE_DSP;
+        else if (strncmp(file, "/dev/dspW", 9) == 0) minor = (atoi(file + 9) << 4) | OSS_DEVICE_DSPW;
+        else if (strncmp(file, "/dev/audio", 10) == 0) minor = (atoi(file + 10) << 4) | OSS_DEVICE_AUDIO;
+        else if (strncmp(file, "/dev/adsp", 9) == 0) minor = (atoi(file + 9) << 4) | OSS_DEVICE_ADSP;
+        else { errno = ENOENT; return -1; }
+    } else {
+        if (!S_ISCHR(s.st_mode) || ((s.st_rdev >> 8) & 0xff) != OSS_MAJOR) {
+            errno = ENOENT; return -1;
+        }
+        minor = s.st_rdev & 0xff;
+    }
+
+    card = minor >> 4;
+    device = minor & 0x0f;
+
+    // Route to oss_dsp_open
+    return oss_dsp_open(card, device, oflag, mode);
+}

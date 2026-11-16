@@ -2,28 +2,56 @@
 /*
  *  OSS Redirector
  *  Copyright (c) by Jaroslav Kysela <perex@suse.cz>
- *
- *
- *   This program is free software; you can redistribute it and/or modify
- *   it under the terms of the GNU General Public License as published by
- *   the Free Software Foundation; either version 2 of the License, or
- *   (at your option) any later version.
- *
- *   This program is distributed in the hope that it will be useful,
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *   GNU General Public License for more details.
- *
- *   You should have received a copy of the GNU General Public License
- *   along with this program; if not, write to the Free Software
- *   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307 USA
- *
  */
+
+#include <linux/soundcard.h>
+#include <sys/ioctl.h>
 
 #if __GNUC__ > 2 || (__GNUC__ == 2 && __GNUC_MINOR__ >= 95)
 #define NEW_MACRO_VARARGS
 #endif
 
+/* 
+ * 1. FIX: Define OSS Magic Constants.
+ * We use #ifndef because if the kernel header happens to have them, 
+ * we use the kernel's. If not, we provide the OSS standard values.
+ */
+
+#ifndef OSS_MAJOR
+#define OSS_MAJOR 14
+#endif
+
+#ifndef OSS_GETVERSION
+#define OSS_GETVERSION _IOR('S', 0, int)
+#endif
+
+#ifndef SOUND_VERSION
+#define SOUND_VERSION 4
+#endif
+
+/* 
+ * 2. OSS Device Type Definitions 
+ */
+#define OSS_DEVICE_MIXER	0
+#define OSS_DEVICE_SEQUENCER	1
+#define OSS_DEVICE_MIDI		2
+#define OSS_DEVICE_DSP		3
+#define OSS_DEVICE_AUDIO		4
+#define OSS_DEVICE_DSPW		5
+#define OSS_DEVICE_SNDSTAT	6
+#define OSS_DEVICE_MUSIC		8
+#define OSS_DEVICE_DMMIDI	9
+#define OSS_DEVICE_DMFM		10
+#define OSS_DEVICE_AMIXER	11
+#define OSS_DEVICE_ADSP		12
+#define OSS_DEVICE_AMIDI		13
+#define OSS_DEVICE_ADMMIDI	14
+
+#define OSS_WAIT_EVENT_READ	(1<<0)
+#define OSS_WAIT_EVENT_WRITE	(1<<1)
+#define OSS_WAIT_EVENT_ERROR	(1<<2)
+
+/* Debugging Macros */
 #if 1
 #define DEBUG_POLL
 #define DEBUG_SELECT
@@ -40,26 +68,7 @@
 #endif
 #endif
 
-#define OSS_MAJOR		14
-#define OSS_DEVICE_MIXER	0
-#define OSS_DEVICE_SEQUENCER	1
-#define OSS_DEVICE_MIDI		2
-#define OSS_DEVICE_DSP		3
-#define OSS_DEVICE_AUDIO	4
-#define OSS_DEVICE_DSPW		5
-#define OSS_DEVICE_SNDSTAT	6
-#define OSS_DEVICE_MUSIC	8
-#define OSS_DEVICE_DMMIDI	9
-#define OSS_DEVICE_DMFM		10
-#define OSS_DEVICE_AMIXER	11
-#define OSS_DEVICE_ADSP		12
-#define OSS_DEVICE_AMIDI	13
-#define OSS_DEVICE_ADMMIDI	14
-
-#define OSS_WAIT_EVENT_READ	(1<<0)
-#define OSS_WAIT_EVENT_WRITE	(1<<1)
-#define OSS_WAIT_EVENT_ERROR	(1<<2)
-
+/* PCM Implementation Prototypes */
 extern int lib_oss_pcm_open(const char *pathname, int flags, ...);
 extern int lib_oss_pcm_close(int fd);
 extern int lib_oss_pcm_nonblock(int fd, int nonblock);
@@ -74,10 +83,19 @@ extern int lib_oss_pcm_poll_fds(int fd);
 extern int lib_oss_pcm_poll_prepare(int fd, struct pollfd *ufds);
 extern int lib_oss_pcm_poll_result(int fd, struct pollfd *ufds);
 
+/* Mixer Implementation Prototypes */
 extern int lib_oss_mixer_open(const char *pathname, int flags, ...);
 extern int lib_oss_mixer_close(int fd);
 extern int lib_oss_mixer_ioctl(int fd, unsigned long int request, ...);
 
+/* MIDI Implementation Prototypes (OSS v4) */
+extern int lib_oss_midi_open(const char *pathname, int flags, ...);
+extern int lib_oss_midi_close(int fd);
+extern ssize_t lib_oss_midi_read(int fd, void *buf, size_t n);
+extern ssize_t lib_oss_midi_write(int fd, const void *buf, size_t n);
+extern int lib_oss_midi_ioctl(int fd, unsigned long int request, ...);
+
+/* Debugging Globals */
 extern int alsa_oss_debug;
 extern snd_output_t *alsa_oss_debug_out;
 
