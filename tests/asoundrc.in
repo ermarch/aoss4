@@ -1,0 +1,6 @@
+# Minimal config for hardware-less testing: every PCM is a "null" device
+# wrapped in plug so that format/rate/channel conversion is exercised.
+pcm.!default { type plug; slave.pcm "nullhw" }
+pcm.nullhw { type null }
+pcm.dsp0  { type plug; slave.pcm "nullhw" }
+pcm.adsp0 { type plug; slave.pcm "nullhw" }

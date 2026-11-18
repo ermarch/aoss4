@@ -1,0 +1,43 @@
+.TH AOSS4 1 "2026" "alsa-oss4" "User Commands"
+.SH NAME
+aoss4 \- run OSS v3/v4 programs on top of ALSA
+.SH SYNOPSIS
+.B aoss4
+.I command
+.RI [ arguments ...]
+.SH DESCRIPTION
+.B aoss4
+preloads
+.I libaoss4.so
+into the given command.  The library intercepts access to OSS device nodes
+(\fB/dev/dsp*\fR, \fB/dev/adsp*\fR, \fB/dev/audio*\fR, \fB/dev/dspW*\fR,
+\fB/dev/mixer*\fR, \fB/dev/midi*\fR and \fB/dev/oss/<driver><N>/{pcm,mix,midi}<M>\fR)
+and emulates them using the ALSA library, including the OSS v4 ioctls
+\fBSNDCTL_SYSINFO\fR, \fBSNDCTL_AUDIOINFO\fR, \fBSNDCTL_CARDINFO\fR,
+\fBSNDCTL_DSP_POLICY\fR, \fBSNDCTL_DSP_HALT_INPUT/OUTPUT\fR,
+\fBSNDCTL_DSP_CURRENT_IPTR/OPTR\fR, \fBSNDCTL_DSP_GETERROR\fR and the 24/32-bit
+and floating point sample formats.
+.PP
+Device numbering follows OSS4: \fB/dev/dsp1\fR is the second audio device in
+the system, not the second sound card.
+.SH ENVIRONMENT
+.TP
+.B ALSA_OSS_DEBUG
+Print a trace of emulated calls to standard error.
+.TP
+.B ALSA_OSS_PCM_DEVICE
+ALSA PCM name to use instead of the automatic choice.
+.TP
+.B AOSS4_PREFER_REAL
+If set, paths that exist in the file system are not emulated.
+.TP
+.B AOSS4_FORCE
+Preload even if /proc/asound is missing.
+.SH LIMITATIONS
+Emulated descriptors cannot be duplicated with dup(2) or F_DUPFD, and are not
+usable with epoll.  The OSS4 extended mixer controls (SNDCTL_MIX_EXT*) and the
+sequencer devices are not provided.  Statically linked programs and programs
+issuing raw system calls are not affected by the preload.
+.SH SEE ALSO
+.BR aoss (1),
+.BR alsa-oss (7)
