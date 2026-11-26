@@ -24,11 +24,12 @@ add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 add_library(alsatoss4 SHARED
   src/pcm.c src/mixer.c src/midi.c src/devpath.c src/oss4-sys.c)
 target_include_directories(alsatoss4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(alsatoss4 PRIVATE PkgConfig::ALSA)
+target_link_libraries(alsatoss4 PRIVATE PkgConfig::ALSA Threads::Threads)
 set_target_properties(alsatoss4 PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 0)
 
 # --- libaoss4: the LD_PRELOAD interposer ----------------------------------------
 add_library(aoss4 SHARED src/alsa-oss4.c)
+target_compile_definitions(aoss4 PRIVATE AOSS4_VERSION="${PROJECT_VERSION}")
 target_include_directories(aoss4 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(aoss4 PRIVATE alsatoss4 PkgConfig::ALSA
                       ${CMAKE_DL_LIBS} Threads::Threads)
@@ -38,12 +39,17 @@ set_target_properties(aoss4 PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 0)
 add_executable(aoss4-enum tools/aoss4-enum.c)
 target_include_directories(aoss4-enum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# --- aoss4-hwtest: standalone test against real devices (not part of ctest) ---
+add_executable(aoss4-hwtest tools/aoss4-hwtest.c)
+target_include_directories(aoss4-hwtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(aoss4-hwtest PRIVATE m ${CMAKE_DL_LIBS})
+
 # --- launcher script ---------------------------------------------------------------
 # The script preloads the exact installed path (the loader's $LIB token is only
 # a fallback, because it need not match CMAKE_INSTALL_LIBDIR).
 configure_file(aoss4.in ${CMAKE_CURRENT_BINARY_DIR}/aoss4 @ONLY)
 
-install(TARGETS alsatoss4 aoss4 aoss4-enum
+install(TARGETS alsatoss4 aoss4 aoss4-enum aoss4-hwtest
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

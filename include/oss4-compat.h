@@ -217,6 +217,7 @@ typedef struct oss4_errinfo {
 #define OSS4_P_HALT_OUTPUT  34   /* _SIO; LOW_WATER is _SIOW with same nr  */
 #define OSS4_P_CURRENT_IPTR 35
 #define OSS4_P_CURRENT_OPTR 36
+#define OSS4_P_GETRECVOL    41
 #define OSS4_P_CHNORDER     42
 #define OSS4_P_POLICY       45
 #define OSS4_P_GETCHANNELMASK 64

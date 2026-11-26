@@ -56,15 +56,18 @@ typedef struct {
 	oss4_class_t cls;
 	int type;     /* OSS_DEVICE_* */
 	int index;    /* number in the node name (global OSS4 numbering) */
+	int has_index; /* 1 if the node name carried an explicit number (dsp2 vs dsp) */
 	int card;     /* explicit ALSA card from /dev/oss/<drv>N/..., else -1 */
 	int device;   /* explicit ALSA device from .../pcmM, else -1 */
 } oss4_devpath_t;
 
 int oss4_parse_path(const char *path, oss4_devpath_t *out);
+const char *oss4_ioctl_name(unsigned long cmd);   /* for debug traces */
 
 typedef struct {
-	int card, device;
-	int playback, capture;
+	int ordinal;                 /* OSS4 card number (0..numcards-1) */
+	int card, device;            /* ALSA card (-1 = virtual default) and device */
+	int playback, capture;       /* PCM engines have exactly one of these set */
 	char name[80];
 	char cardname[80];
 } oss4_dev_info_t;
@@ -74,6 +77,8 @@ void oss4_quiet_begin(void);
 void oss4_quiet_end(void);
 
 int oss4_count_cards(void);
+int oss4_card_nth(int ordinal);      /* OSS4 card number -> ALSA card, -1 if none */
+int oss4_card_names(int ordinal, char *shortname, size_t slen, char *longname, size_t llen);
 int oss4_count_pcm(void);
 int oss4_enum_pcm(int nth, oss4_dev_info_t *info);   /* 0 or -ENOENT */
 int oss4_count_midi(void);
